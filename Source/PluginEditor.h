@@ -13,28 +13,51 @@ public:
     void mouseDown (const MouseEvent&) override;
 
 private:
-    enum { numBands = 64, numCols = 56 };
+    enum { numBands = 64, numCols = 80 };
 
     struct Col  { float y = 0, speed = 5; int len = 10; };
     struct Star { Point<float> p, v; float life = 1; };
+    struct Dust { Point<float> p, v; float life = 1, r = 6; };
+
+    // A skin pack = full-window artwork (skin.png) + skin.json describing where the
+    // live parts go. All rectangles are normalised 0..1 over the artwork.
+    struct Pack
+    {
+        struct Woofer { float x = 0, y = 0, r = 0; };      // centre + radius (radius relative to width)
+        String name;
+        Image art;
+        Rectangle<float> screen, meter, spectrum, on, off, rew, play, ff, prev, next, dice, minus, plus;
+        Array<Woofer> woofers;
+    };
 
     void timerCallback() override;
     void analyse();
     void resetCol (int i, bool scatter);
+    void layout();                       // positions the screen, controls and keyboard
 
     void loadSkinList();
     void stepSkin (int dir);
     void randomize();
-    void stepSize (float factor);
+    void stepSize (float factor);        // whole plugin window
+    void stepScreen (float delta);       // visualizer screen only
+    bool loadPack (const File& dir);
+    void stepPack (int dir);
+    void stepPicture (int dir);          // pack mode: none -> picture 1 -> picture 2 ...
 
-    // drawing (all in a fixed 1280x720 design space, scaled at paint time)
+    // drawing (fixed 1280x720 design space, scaled at paint time)
     void drawCanvas (Graphics&, bool vfx);
     void drawFrame (Graphics&);
-    void drawSpeaker (Graphics&, Point<float> c, float r, float exc, float shake);
+    void drawTower (Graphics&, Point<float> c, float w, float h, float exc, float shake);
+    void drawWoofer (Graphics&, Point<float> c, float r, float exc);
+    void pinstripe (Graphics&, Rectangle<float>, float radius);
     void drawPanels (Graphics&);
-    void drawTransport (Graphics&);
+    void drawCar (Graphics&);
+    void drawPackOverlays (Graphics&, bool vfx);
+    void drawMeterRect (Graphics&, Rectangle<float>);
+    void drawSpecRect (Graphics&, Rectangle<float>);
     void drawKeyboard (Graphics&);
     void drawButton (Graphics&, Rectangle<float>, const String&, bool on);
+    float carScale() const { return 0.95f * canvas.getWidth() / 880.0f; }
 
     CBProcessor& proc;
     ComponentBoundsConstrainer constrainer;
@@ -51,6 +74,8 @@ private:
 
     Col cols[numCols];
     Array<Star> stars;
+    Array<Dust> dust;
+    float wheelAngle = 0, phase = 0, carLift = 0, lastLift = 0;
     Random rng;
 
     File skinFolder;
@@ -59,13 +84,22 @@ private:
     Image skin;
 
     Colour accent { 0xffff1a1a };
-    bool showMatrix = true, showStars = true;
+    bool showMatrix = true, showStars = true, showCar = true, showWarp = true;
+    int fitMode = 0;                     // 0 = FIT (whole picture), 1 = FILL (crop), 2 = STRETCH (exact)
 
-    // clickable areas (design space)
-    Rectangle<float> btnOn   { 54, 306, 74, 28 },   btnOff  { 132, 306, 74, 28 };
-    Rectangle<float> btnPrev { 1090, 354, 62, 26 }, btnNext { 1160, 354, 62, 26 };
-    Rectangle<float> btnDice { 1130, 400, 44, 44 };
-    Rectangle<float> btnMinus { 1090, 466, 62, 26 }, btnPlus { 1160, 466, 62, 26 };
+    // skin packs: Documents/ChicagoBeatsVisualizer/skinpacks/<name>/ holds skin.png + skin.json
+    Array<File> packDirs;
+    int packIndex = -1;
+    Pack pack;
+    bool packMode = false;
+    Rectangle<float> btnRew, btnFf;
+
+    // layout (design space), filled by layout()
+    float screenScale = 1.0f;
+    Rectangle<float> canvas, strip, rMeter, rSpec, grp[7];
+    float stripY = 0, kbY = 0, kbH = 0;
+    Rectangle<float> btnOn, btnOff, btnPrev, btnNext, btnDice, btnMinus, btnPlus, btnScaleMinus, btnScalePlus;
+    Rectangle<float> chipMatrix, chipStars, chipCar, chipWarp, chipFit;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CBEditor)
 };
